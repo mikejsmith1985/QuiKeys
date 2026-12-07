@@ -82,6 +82,15 @@ class HotkeyManager:
         """Call this after macros are edited to re-register bindings."""
         self.start()
 
+    def get_refused_hotkeys(self) -> list:
+        """
+        Return the hotkeys the operating system refused to register.
+
+        A refusal means another program (often a second, forgotten copy of
+        QuiKeys) already owns that key combo, so pressing it will not reach us.
+        """
+        return list(getattr(self._listener, "refused_hotkeys", []) or [])
+
     # ------------------------------------------------------------------
     def _stop_listener(self) -> None:
         if self._listener is not None:
@@ -95,8 +104,7 @@ class HotkeyManager:
             hotkey_str = macro.get("hotkey", "").strip()
             if not hotkey_str:
                 continue
-            macro_text = macro.get("text", "")
-            mapping[hotkey_str] = _make_handler(macro_text, self._get_settings)
+            mapping[hotkey_str] = _make_handler(hotkey_str, self._get_macros, self._get_settings)
         return mapping
 
 
@@ -158,6 +166,7 @@ class _Win32HotkeyListener:
         """
         self._hotkey_map = hotkey_map
         self._registered_handlers: dict[int, Callable] = {}  # {hotkey_id: handler}
+        self.refused_hotkeys: list[str] = []  # combos Windows would not give us
         self._win32_thread_id: int = 0
         self._thread: threading.Thread | None = None
         self._ready_event = threading.Event()
@@ -220,15 +229,7 @@ class _Win32HotkeyListener:
             self._ready_event.set()
             return
 
-        # Register each hotkey; assign a sequential integer ID so we can
-        # look up the right handler when WM_HOTKEY fires.
-        for hotkey_id, (hotkey_str, handler) in enumerate(self._hotkey_map.items()):
-            modifier_flags, vk_code = self._parse_hotkey(hotkey_str)
-            if vk_code == 0:
-                continue  # Unrecognized key — skip silently
-            if user32.RegisterHotKey(hwnd, hotkey_id, modifier_flags, vk_code):
-                self._registered_handlers[hotkey_id] = handler
-
+        self._register_all_hotkeys(user32, hwnd)
         self._ready_event.set()
 
         # Pump the Windows message queue.  GetMessageW blocks until a message
@@ -252,6 +253,24 @@ class _Win32HotkeyListener:
             user32.UnregisterHotKey(hwnd, hotkey_id)
         user32.DestroyWindow(hwnd)
         self._win32_thread_id = 0
+
+    def _register_all_hotkeys(self, user32, window_handle) -> None:
+        """
+        Register every hotkey with Windows, remembering any combo it refuses.
+
+        Each hotkey gets a sequential integer ID so the right handler can be
+        found when WM_HOTKEY fires.  Windows refuses a combo that another
+        program already owns; that used to be silent, which left the user
+        pressing a key that some other process answered.
+        """
+        for hotkey_id, (hotkey_str, handler) in enumerate(self._hotkey_map.items()):
+            modifier_flags, vk_code = self._parse_hotkey(hotkey_str)
+            if vk_code == 0:
+                continue  # Unrecognized key — skip silently
+            if user32.RegisterHotKey(window_handle, hotkey_id, modifier_flags, vk_code):
+                self._registered_handlers[hotkey_id] = handler
+            else:
+                self.refused_hotkeys.append(hotkey_str)
 
     def _parse_hotkey(self, hotkey_str: str) -> tuple[int, int]:
         """
@@ -326,10 +345,40 @@ def _to_pynput_hotkey(hotkey_str: str) -> str:
     return "+".join(formatted_parts)
 
 
-def _make_handler(text: str, get_settings: Callable) -> Callable:
-    """Return a closure that delivers *text* to the clipboard when called."""
+def _normalize_hotkey(hotkey_str: str) -> str:
+    """Turn 'Ctrl + Shift + 1' and 'ctrl+shift+1' into the same comparable form."""
+    return "+".join(part.strip().lower() for part in hotkey_str.split("+"))
+
+
+def _find_current_text_for_hotkey(hotkey_str: str, get_macros: Callable) -> str | None:
+    """
+    Return the text of the macro that owns *hotkey_str* right now, or None if no macro does.
+
+    If two macros share a hotkey the last one wins, matching how the hotkey map is built.
+    """
+    wanted_hotkey = _normalize_hotkey(hotkey_str)
+    current_text = None
+    for macro in get_macros():
+        if _normalize_hotkey(macro.get("hotkey", "")) == wanted_hotkey:
+            current_text = macro.get("text", "")
+    return current_text
+
+
+def _make_handler(hotkey_str: str, get_macros: Callable, get_settings: Callable) -> Callable:
+    """
+    Return a callback that delivers the macro currently bound to *hotkey_str*.
+
+    The text is looked up at the moment the key is pressed instead of being
+    copied when the hotkey is registered.  A copied value goes stale the instant
+    the macro is edited or deleted, and if the old registration lingers for any
+    reason the user gets the old value.  Looking it up live means an edited
+    macro delivers its new text and a deleted one delivers nothing.
+    """
     def handler():
-        threading.Thread(target=_do_deliver, args=(text, get_settings), daemon=True).start()
+        current_text = _find_current_text_for_hotkey(hotkey_str, get_macros)
+        if current_text is None:
+            return  # Macro was deleted or moved to another hotkey.
+        threading.Thread(target=_do_deliver, args=(current_text, get_settings), daemon=True).start()
     return handler
 
 

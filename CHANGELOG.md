@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Hotkeys no longer deliver an old value after a macro is edited or deleted.**
+  Each hotkey used to capture its macro's text when it was registered, so any
+  registration that outlived an edit kept pasting the old text. Hotkeys now look
+  up the macro's current text at the moment the key is pressed; a deleted macro
+  delivers nothing and a new macro reusing the same hotkey delivers its own text.
+- **Only one copy of QuiKeys can run at a time.** Closing the Manager window
+  only hides it to the tray, so starting QuiKeys again used to launch a second
+  copy. The first copy kept the hotkeys and text triggers it had loaded earlier
+  and kept answering them with old values, while Windows silently refused the
+  hotkeys to the new copy. A second launch now shows "QuiKeys is already
+  running" and exits.
+- **QuiKeys now warns when Windows refuses a hotkey** because another program
+  already owns that key combo, instead of failing silently.
+
 ## [0.0.12] — 2026-10-12
 
 ### Fixed
