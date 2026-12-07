@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tkinter as tk
 from PIL import Image
 
+import single_instance
 import vault as vault_mod
 from config import APP_NAME, APP_VERSION, VAULT_FILE
 from hotkeys import HotkeyManager
@@ -92,6 +93,29 @@ def _start_listeners() -> None:
 
     _expander = Expander(_get_macros, _get_settings)
     _expander.start()
+
+    _warn_about_refused_hotkeys()
+
+
+def _warn_about_refused_hotkeys() -> None:
+    """
+    Tell the user when Windows refused one of their hotkeys.
+
+    Without this the key press silently reaches whichever program owns the
+    combo, which looks exactly like QuiKeys pasting an old value.
+    """
+    if _hotkey_mgr is None:
+        return
+    refused_hotkeys = _hotkey_mgr.get_refused_hotkeys()
+    if not refused_hotkeys:
+        return
+    import tkinter.messagebox as mb
+    mb.showwarning(
+        APP_NAME,
+        "These hotkeys could not be registered because another program is "
+        "already using them:\n\n  " + "\n  ".join(refused_hotkeys) +
+        "\n\nPick a different hotkey, or close the other program and save again.",
+    )
 
 
 def _stop_listeners() -> None:
@@ -184,6 +208,7 @@ def _open_manager(icon=None, item=None) -> None:
 def _on_macros_changed() -> None:
     if _hotkey_mgr:
         _hotkey_mgr.reload()
+        _warn_about_refused_hotkeys()
 
 
 # ---------------------------------------------------------------------------
@@ -241,6 +266,19 @@ def main() -> None:
     _root = tk.Tk()
     _root.withdraw()
     _root.title(APP_NAME)
+
+    # A second copy would leave the first one running with the macros it
+    # loaded earlier, still answering hotkeys and triggers with old values.
+    if not single_instance.acquire_single_instance_lock():
+        import tkinter.messagebox as mb
+        mb.showinfo(
+            APP_NAME,
+            f"{APP_NAME} is already running.\n\n"
+            "Open it from the tray icon (Open Manager), or choose Exit there "
+            "before starting it again.",
+        )
+        _root.destroy()
+        sys.exit(0)
 
     # Unlock (blocks until dialog closes)
     if not _do_unlock():
