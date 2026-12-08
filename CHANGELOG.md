@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Check for updates.** At startup QuiKeys quietly asks GitHub Releases whether
+  a newer version is out, and if so offers to open the download page. The tray
+  menu also has **Check for Updates**, which always reports back (up to date, or
+  could not reach GitHub). Nothing is downloaded or installed automatically, and
+  being offline never interrupts startup.
+
 ### Changed
 - **QuiKeys now starts quietly in the system tray.** After you unlock, the
   Manager window no longer pops up; open it from the tray icon. To get the old
