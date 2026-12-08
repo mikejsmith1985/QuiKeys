@@ -129,8 +129,24 @@ class ManagerWindow:
         )
         row += 1
 
-        # Clipboard mode (applies to text-trigger expansions only)
         current = vault_mod.get_settings(self._vault)
+
+        # Startup visibility: QuiKeys normally starts hidden in the tray.
+        self._open_on_startup_var = tk.BooleanVar(value=current.get("open_manager_on_startup", False))
+        ttk.Checkbutton(
+            settings_frame,
+            text="Open this window when QuiKeys starts (otherwise start in the tray)",
+            variable=self._open_on_startup_var,
+            command=self._on_open_on_startup_toggle,
+        ).grid(row=row, column=0, columnspan=2, sticky="w")
+        row += 1
+
+        ttk.Separator(settings_frame, orient="horizontal").grid(
+            row=row, column=0, columnspan=2, sticky="ew", pady=10
+        )
+        row += 1
+
+        # Clipboard mode (applies to text-trigger expansions only)
         self._clipboard_var = tk.BooleanVar(value=current.get("clipboard_mode", True))
         cb = ttk.Checkbutton(
             settings_frame,
@@ -238,6 +254,13 @@ class ManagerWindow:
     def _on_startup_toggle(self) -> None:
         _set_startup_enabled(self._startup_var.get())
 
+    def _on_open_on_startup_toggle(self) -> None:
+        """Save the user's choice of whether the Manager opens at launch."""
+        settings = vault_mod.get_settings(self._vault)
+        settings["open_manager_on_startup"] = self._open_on_startup_var.get()
+        vault_mod.update_settings(self._vault, settings)
+        vault_mod.save_vault(self._vault, self._password)
+
     def _on_clipboard_toggle(self) -> None:
         self._save_settings()
         self._update_clear_delay_state()
@@ -254,7 +277,10 @@ class ManagerWindow:
             delay = float(self._clear_delay_var.get())
         except (ValueError, tk.TclError):
             delay = CLIPBOARD_CLEAR_DELAY
+        # Start from the saved settings so options owned by other controls
+        # (such as the startup choice) are not wiped out by this save.
         settings = {
+            **vault_mod.get_settings(self._vault),
             "clipboard_mode": self._clipboard_var.get(),
             "clipboard_clear_delay": max(0.0, delay),
         }
