@@ -17,6 +17,7 @@ trigger it with a hotkey or text shortcut anywhere on your system.
 | 📝 Text expansion | Type `:trigger:` anywhere → trigger erased → macro typed |
 | 🖱️ System tray | Runs silently in background; unlock once per session / boot |
 | 🔒 Auto-lock | Lock from tray menu clears all secrets from RAM |
+| 🔄 Update check | Tells you when a newer release is on GitHub, with a link to download it |
 | 🚀 Run at startup | Optional Windows registry entry (no admin required) |
 | 📦 Portable | Single `.exe` (Windows) or `.app` (macOS) — no installer |
 
@@ -70,6 +71,7 @@ Master password
 - **Salt** is stored in plaintext at the start of the vault file (this is expected and safe)
 - **Derived key** exists only in process memory; cleared on Lock or Exit
 - **Keystroke simulation** (`pynput`) types characters directly — clipboard is never touched
+- **Update check** makes one request to the public GitHub Releases API at startup (and when you pick **Check for Updates** in the tray). It sends nothing about you or your macros, and never downloads or installs anything by itself
 - **Run-at-startup** uses `HKCU\...\Run` registry key (Windows) — no admin required
 
 ---

@@ -13,6 +13,7 @@ import sys
 import os
 import threading
 import platform
+import webbrowser
 
 # Make src/ importable when running via PyInstaller or directly
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,6 +22,7 @@ import tkinter as tk
 from PIL import Image
 
 import single_instance
+import updater
 import vault as vault_mod
 from config import APP_NAME, APP_VERSION, VAULT_FILE
 from hotkeys import HotkeyManager
@@ -212,6 +214,63 @@ def _on_macros_changed() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Update check
+# ---------------------------------------------------------------------------
+
+def _check_for_updates_from_tray(icon=None, item=None) -> None:
+    """Tray menu action: check now and always tell the user the outcome."""
+    _start_update_check(should_report_no_update=True)
+
+
+def _start_update_check(should_report_no_update: bool) -> None:
+    """Run the update check on a background thread so a slow network never freezes the app."""
+    threading.Thread(
+        target=_run_update_check,
+        args=(should_report_no_update,),
+        daemon=True,
+    ).start()
+
+
+def _run_update_check(should_report_no_update: bool) -> None:
+    """Ask GitHub for the newest release, then show the result on the Tk main thread."""
+    update_result = updater.check_for_update(APP_VERSION)
+    if _root is None:
+        return
+    # Tk windows may only be touched from the main thread, so hand the result over.
+    _root.after(0, lambda: _show_update_check_result(update_result, should_report_no_update))
+
+
+def _show_update_check_result(update_result: "updater.UpdateCheckResult", should_report_no_update: bool) -> None:
+    """
+    Tell the user what the update check found.
+
+    The automatic check at startup only speaks up when there is an update, so
+    being offline or already current never interrupts the user. The tray
+    menu's "Check for Updates" always reports back.
+    """
+    import tkinter.messagebox as mb
+
+    if update_result.status == updater.STATUS_UPDATE_AVAILABLE:
+        wants_download_page = mb.askyesno(
+            APP_NAME,
+            f"{APP_NAME} v{update_result.latest_version} is available "
+            f"(you have v{APP_VERSION}).\n\nOpen the download page?",
+        )
+        if wants_download_page:
+            webbrowser.open(update_result.download_page_url)
+        return
+    if not should_report_no_update:
+        return
+    if update_result.status == updater.STATUS_UP_TO_DATE:
+        mb.showinfo(APP_NAME, f"You have the latest version of {APP_NAME} (v{APP_VERSION}).")
+        return
+    mb.showwarning(
+        APP_NAME,
+        "Could not check for updates. Check your internet connection and try again.",
+    )
+
+
+# ---------------------------------------------------------------------------
 # Quit
 # ---------------------------------------------------------------------------
 
@@ -230,6 +289,7 @@ def _quit_app(icon=None, item=None) -> None:
 def _build_tray_icon() -> "pystray.Icon":
     menu = pystray.Menu(
         pystray.MenuItem("Open Manager", _open_manager, default=True),
+        pystray.MenuItem("Check for Updates", _check_for_updates_from_tray),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Lock", _do_lock),
         pystray.MenuItem("Exit", _quit_app),
@@ -294,6 +354,9 @@ def main() -> None:
 
     # Always open manager on startup so the user sees the UI immediately
     _open_manager()
+
+    # Quietly look for a newer release; the user only hears about it if there is one.
+    _start_update_check(should_report_no_update=False)
 
     # Run Tk event loop (keeps dialogs and manager window alive)
     _root.mainloop()

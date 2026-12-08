@@ -29,6 +29,12 @@ STARTUP_REG_VALUE = APP_NAME
 # Clipboard mode — seconds before auto-clearing the clipboard (0 = never)
 CLIPBOARD_CLEAR_DELAY = 30.0
 
+# Update check — GitHub's "latest release" endpoint for this repository.
+# It returns the newest published release and skips drafts and pre-releases.
+UPDATE_RELEASES_API_URL = "https://api.github.com/repos/mikejsmith1985/QuiKeys/releases/latest"
+# Give up on the update check after this many seconds so a slow network never hangs the app.
+UPDATE_CHECK_TIMEOUT_SECONDS = 10
+
 # System tray icon size
 ICON_SIZE = (64, 64)
 
