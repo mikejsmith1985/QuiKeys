@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.13] — 2026-12-08
+
 ### Added
 - **Check for updates.** At startup QuiKeys quietly asks GitHub Releases whether
   a newer version is out, and if so offers to open the download page. The tray
