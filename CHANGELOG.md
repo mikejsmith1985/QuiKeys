@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The source version now reads 0.0.13 to match the released app. The release
+  script's version bump was blocked on master, so the v0.0.13 tag points at a
+  commit that still said 0.0.12 (the published zip itself reports 0.0.13).
+
 ## [0.0.13] — 2026-12-08
 
 ### Added
