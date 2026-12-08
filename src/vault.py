@@ -135,6 +135,8 @@ DEFAULT_SETTINGS: dict = {
     # hotkeys always use clipboard regardless of this setting).
     "clipboard_mode": True,
     "clipboard_clear_delay": 30.0,
+    # False = start quietly in the system tray; True = also open the Manager window.
+    "open_manager_on_startup": False,
 }
 
 

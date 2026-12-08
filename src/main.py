@@ -65,6 +65,19 @@ def _get_settings() -> dict:
     return vault_mod.get_settings(STATE.vault_data)
 
 
+def _should_open_manager_on_startup() -> bool:
+    """
+    Decide whether to show the Manager window right after unlocking.
+
+    By default QuiKeys starts quietly in the tray so it stays out of the way.
+    The Manager is still shown when there is no tray icon, because otherwise
+    the user would have no way to reach the app.
+    """
+    if not HAS_TRAY:
+        return True
+    return bool(_get_settings().get("open_manager_on_startup", False))
+
+
 def _load_icon() -> Image.Image:
     """Load icon from assets, or generate on the fly if missing."""
     icon_path = os.path.join(
@@ -352,8 +365,8 @@ def main() -> None:
         tray_thread = threading.Thread(target=_run_tray, args=(tray,), daemon=True)
         tray_thread.start()
 
-    # Always open manager on startup so the user sees the UI immediately
-    _open_manager()
+    if _should_open_manager_on_startup():
+        _open_manager()
 
     # Quietly look for a newer release; the user only hears about it if there is one.
     _start_update_check(should_report_no_update=False)

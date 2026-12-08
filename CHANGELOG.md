@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   could not reach GitHub). Nothing is downloaded or installed automatically, and
   being offline never interrupts startup.
 
+### Changed
+- **QuiKeys now starts quietly in the system tray.** After you unlock, the
+  Manager window no longer pops up; open it from the tray icon. To get the old
+  behaviour back, tick "Open this window when QuiKeys starts" in Settings. The
+  Manager still opens on launch if no tray icon is available.
+
 ### Fixed
 - **Hotkeys no longer deliver an old value after a macro is edited or deleted.**
   Each hotkey used to capture its macro's text when it was registered, so any
