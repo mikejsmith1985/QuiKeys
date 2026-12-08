@@ -4,7 +4,7 @@ import os
 import platform
 
 APP_NAME = "QuiKeys"
-APP_VERSION = "0.0.12"
+APP_VERSION = "0.0.13"
 
 PLATFORM = platform.system()  # "Windows", "Darwin", "Linux"
 
